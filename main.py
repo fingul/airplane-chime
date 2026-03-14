@@ -395,6 +395,6 @@ def create_ui():
         ui.button("Clear Cache", on_click=on_clear).props("outline color=negative")
 
 
-if __name__ == "__main__":
+if __name__ in {"__main__", "__mp_main__"}:
     create_ui()
     ui.run(title="Airplane Bell Generator", port=8080)
