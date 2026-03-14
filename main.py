@@ -247,11 +247,11 @@ def create_ui():
                                 btn.classes(replace="bg-blue-100")
                             else:
                                 btn.classes(replace="")
-                        # Update audio player
-                        if state["audio_element"]:
-                            state["audio_element"].set_source(f"/cache/{fname}")
-                        # Update waveform
+                        # Update waveform and audio player
                         update_waveform(p)
+                        # Auto-play
+                        if state["audio_element"]:
+                            state["audio_element"].run_method("play")
                     return on_click
 
                 with ui.card().classes("w-full p-2 cursor-pointer") as card:
