@@ -1,11 +1,19 @@
 from __future__ import annotations
+
+import base64
 import hashlib
+import io
 import json
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 
-from loguru import logger
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
 import scipy.io.wavfile as wavfile
+from loguru import logger
+from nicegui import app, ui
 from pydub import AudioSegment
 
 
@@ -27,8 +35,6 @@ class BellParams:
     freq_sequence: list[float] | None = None
     extra_fundamentals: list[float] | None = None
 
-
-import numpy as np
 
 
 def _make_adsr_envelope(n_samples: int, attack: float, decay: float, sustain_level: float, release: float) -> np.ndarray:
@@ -205,14 +211,6 @@ def clear_cache(cache_dir: str = CACHE_DIR) -> None:
             os.remove(fp)
     logger.info("Cache cleared")
 
-
-import base64
-import io
-
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from nicegui import ui, app
 
 
 def create_ui():
