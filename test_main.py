@@ -55,3 +55,38 @@ def test_synthesize_decays():
     first_chunk = np.max(np.abs(audio[:n // 10]))
     last_chunk = np.max(np.abs(audio[9 * n // 10:]))
     assert last_chunk < first_chunk * 0.1
+
+
+def test_synthesize_multi_strike():
+    """Double strike should have two amplitude peaks."""
+    p = BellParams(
+        name="double", base_freq=1000.0, harmonics=[], attack=0.01,
+        decay=0.3, duration=1.5, strikes=2, strike_interval=0.5,
+    )
+    audio = synthesize(p)
+    # Check that there's energy around the second strike onset
+    strike2_start = int(0.5 * SAMPLE_RATE)
+    window = audio[strike2_start:strike2_start + int(0.05 * SAMPLE_RATE)]
+    assert np.max(np.abs(window)) > 0.2
+
+
+def test_synthesize_freq_sequence():
+    """Ascending pattern should use different frequencies per strike."""
+    p = BellParams(
+        name="asc", base_freq=900.0, harmonics=[], attack=0.01,
+        decay=0.5, duration=2.0, strikes=2, strike_interval=0.6,
+        freq_sequence=[900.0, 1200.0],
+    )
+    audio = synthesize(p)
+    assert len(audio) == int(2.0 * SAMPLE_RATE)
+
+
+def test_synthesize_extra_fundamentals():
+    """Dual tone should produce a valid waveform."""
+    p = BellParams(
+        name="dual", base_freq=1000.0, harmonics=[(2.0, 0.08)],
+        attack=0.01, decay=1.5, duration=2.0, extra_fundamentals=[1500.0],
+    )
+    audio = synthesize(p)
+    assert np.max(np.abs(audio)) <= 0.71
+    assert np.max(np.abs(audio)) > 0.5
