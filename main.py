@@ -113,6 +113,39 @@ def synthesize(params: BellParams) -> np.ndarray:
     return output.astype(np.float32)
 
 
+def _calc_duration(strikes: int, strike_interval: float, decay: float, release: float) -> float:
+    return max(2.0, (strikes - 1) * strike_interval + decay + release + 0.2)
+
+
+PRESETS: list[BellParams] = [
+    BellParams(name="Single Ding", base_freq=1200, harmonics=[(2.0, 0.15), (3.0, 0.08)],
+               attack=0.01, decay=1.5, duration=_calc_duration(1, 0.4, 1.5, 0.5)),
+    BellParams(name="Double Ding", base_freq=1200, harmonics=[(2.0, 0.15), (3.0, 0.08)],
+               attack=0.01, decay=1.2, strikes=2, strike_interval=0.4,
+               duration=_calc_duration(2, 0.4, 1.2, 0.5)),
+    BellParams(name="Low Chime", base_freq=700, harmonics=[(2.0, 0.20), (3.0, 0.12)],
+               attack=0.01, decay=2.0, duration=_calc_duration(1, 0.4, 2.0, 0.5)),
+    BellParams(name="High Chime", base_freq=2000, harmonics=[(2.0, 0.10)],
+               attack=0.01, decay=1.0, duration=_calc_duration(1, 0.4, 1.0, 0.5)),
+    BellParams(name="Ascending", base_freq=900, harmonics=[(2.0, 0.15), (3.0, 0.08)],
+               attack=0.01, decay=1.2, strikes=2, strike_interval=0.5,
+               freq_sequence=[900.0, 1200.0], duration=_calc_duration(2, 0.5, 1.2, 0.5)),
+    BellParams(name="Descending", base_freq=1200, harmonics=[(2.0, 0.15), (3.0, 0.08)],
+               attack=0.01, decay=1.2, strikes=2, strike_interval=0.5,
+               freq_sequence=[1200.0, 900.0], duration=_calc_duration(2, 0.5, 1.2, 0.5)),
+    BellParams(name="Triple Chime", base_freq=1000, harmonics=[(2.0, 0.12), (3.0, 0.06)],
+               attack=0.01, decay=1.0, strikes=3, strike_interval=0.4,
+               duration=_calc_duration(3, 0.4, 1.0, 0.5)),
+    BellParams(name="Soft Gong", base_freq=600, harmonics=[(2.0, 0.25), (3.0, 0.15), (4.0, 0.10)],
+               attack=0.01, decay=3.0, duration=_calc_duration(1, 0.4, 3.0, 0.5)),
+    BellParams(name="Dual Tone", base_freq=1000, harmonics=[(2.0, 0.08)],
+               attack=0.01, decay=1.5, extra_fundamentals=[1500.0],
+               duration=_calc_duration(1, 0.4, 1.5, 0.5)),
+    BellParams(name="Crystal Bell", base_freq=2500, harmonics=[(2.0, 0.05)],
+               attack=0.01, decay=1.8, duration=_calc_duration(1, 0.4, 1.8, 0.5)),
+]
+
+
 def main():
     print("Hello from airplane-bell!")
 

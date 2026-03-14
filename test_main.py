@@ -90,3 +90,27 @@ def test_synthesize_extra_fundamentals():
     audio = synthesize(p)
     assert np.max(np.abs(audio)) <= 0.71
     assert np.max(np.abs(audio)) > 0.5
+
+
+from main import PRESETS
+
+
+def test_presets_count():
+    assert len(PRESETS) == 10
+
+
+def test_all_presets_synthesize():
+    """Every preset should produce valid audio without errors."""
+    for preset in PRESETS:
+        audio = synthesize(preset)
+        assert audio.dtype == np.float32
+        assert len(audio) > 0
+        assert np.max(np.abs(audio)) <= 0.71
+        assert np.max(np.abs(audio)) > 0.3
+
+
+def test_preset_freq_sequence_consistency():
+    """Presets with freq_sequence must have matching strikes count."""
+    for p in PRESETS:
+        if p.freq_sequence is not None:
+            assert p.strikes == len(p.freq_sequence), f"{p.name}: strikes != len(freq_sequence)"
