@@ -114,3 +114,41 @@ def test_preset_freq_sequence_consistency():
     for p in PRESETS:
         if p.freq_sequence is not None:
             assert p.strikes == len(p.freq_sequence), f"{p.name}: strikes != len(freq_sequence)"
+
+
+import os
+from main import generate_and_cache, get_cache_size, clear_cache
+
+
+def test_generate_and_cache_creates_files(tmp_path):
+    p = BellParams(name="test", base_freq=1000.0, harmonics=[], attack=0.01, decay=0.5, duration=1.0)
+    wav_path, mp3_path = generate_and_cache(p, cache_dir=str(tmp_path))
+    assert os.path.exists(wav_path)
+    assert os.path.exists(mp3_path)
+    assert wav_path.endswith(".wav")
+    assert mp3_path.endswith(".mp3")
+
+
+def test_generate_and_cache_reuses_existing(tmp_path):
+    p = BellParams(name="test", base_freq=1000.0, harmonics=[], attack=0.01, decay=0.5, duration=1.0)
+    wav1, mp31 = generate_and_cache(p, cache_dir=str(tmp_path))
+    mtime1 = os.path.getmtime(wav1)
+    wav2, mp32 = generate_and_cache(p, cache_dir=str(tmp_path))
+    mtime2 = os.path.getmtime(wav2)
+    assert wav1 == wav2
+    assert mtime1 == mtime2  # File was not regenerated
+
+
+def test_get_cache_size(tmp_path):
+    p = BellParams(name="test", base_freq=1000.0, harmonics=[], attack=0.01, decay=0.5, duration=1.0)
+    generate_and_cache(p, cache_dir=str(tmp_path))
+    size = get_cache_size(cache_dir=str(tmp_path))
+    assert size > 0
+
+
+def test_clear_cache(tmp_path):
+    p = BellParams(name="test", base_freq=1000.0, harmonics=[], attack=0.01, decay=0.5, duration=1.0)
+    generate_and_cache(p, cache_dir=str(tmp_path))
+    assert len(os.listdir(tmp_path)) > 0
+    clear_cache(cache_dir=str(tmp_path))
+    assert len(os.listdir(tmp_path)) == 0

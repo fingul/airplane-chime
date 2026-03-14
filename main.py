@@ -1,7 +1,12 @@
 from __future__ import annotations
-from dataclasses import dataclass, field
+import hashlib
+import json
+import os
+from dataclasses import asdict, dataclass, field
 
 from loguru import logger
+import scipy.io.wavfile as wavfile
+from pydub import AudioSegment
 
 
 SAMPLE_RATE = 44100
@@ -144,6 +149,61 @@ PRESETS: list[BellParams] = [
     BellParams(name="Crystal Bell", base_freq=2500, harmonics=[(2.0, 0.05)],
                attack=0.01, decay=1.8, duration=_calc_duration(1, 0.4, 1.8, 0.5)),
 ]
+
+
+CACHE_DIR = "cache"
+
+
+def _params_hash(params: BellParams) -> str:
+    data = asdict(params)
+    return hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def generate_and_cache(params: BellParams, cache_dir: str = CACHE_DIR) -> tuple[str, str]:
+    """Synthesize and cache as WAV + MP3. Returns (wav_path, mp3_path)."""
+    os.makedirs(cache_dir, exist_ok=True)
+    h = _params_hash(params)
+    safe_name = params.name.replace(" ", "_").lower()
+    wav_path = os.path.join(cache_dir, f"{safe_name}_{h}.wav")
+    mp3_path = os.path.join(cache_dir, f"{safe_name}_{h}.mp3")
+
+    if os.path.exists(wav_path) and os.path.exists(mp3_path):
+        logger.debug(f"Cache hit: {params.name}")
+        return wav_path, mp3_path
+
+    audio = synthesize(params)
+    # Convert to 16-bit PCM
+    pcm = (audio * 32767).astype(np.int16)
+    wavfile.write(wav_path, SAMPLE_RATE, pcm)
+
+    # Convert to MP3
+    seg = AudioSegment.from_wav(wav_path)
+    seg.export(mp3_path, format="mp3")
+
+    logger.info(f"Generated and cached: {params.name} → {wav_path}, {mp3_path}")
+    return wav_path, mp3_path
+
+
+def get_cache_size(cache_dir: str = CACHE_DIR) -> int:
+    """Return total size of cached files in bytes."""
+    if not os.path.exists(cache_dir):
+        return 0
+    return sum(
+        os.path.getsize(os.path.join(cache_dir, f))
+        for f in os.listdir(cache_dir)
+        if os.path.isfile(os.path.join(cache_dir, f))
+    )
+
+
+def clear_cache(cache_dir: str = CACHE_DIR) -> None:
+    """Delete all files in the cache directory."""
+    if not os.path.exists(cache_dir):
+        return
+    for f in os.listdir(cache_dir):
+        fp = os.path.join(cache_dir, f)
+        if os.path.isfile(fp):
+            os.remove(fp)
+    logger.info("Cache cleared")
 
 
 def main():
