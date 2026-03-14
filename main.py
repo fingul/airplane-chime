@@ -23,6 +23,96 @@ class BellParams:
     extra_fundamentals: list[float] | None = None
 
 
+import numpy as np
+
+
+def _make_adsr_envelope(n_samples: int, attack: float, decay: float, sustain_level: float, release: float) -> np.ndarray:
+    """Create an ADSR envelope array. Attack is linear, decay/release are exponential."""
+    sr = SAMPLE_RATE
+    attack_samples = int(attack * sr)
+    decay_samples = int(decay * sr)
+    release_samples = int(release * sr)
+    sustain_samples = max(0, n_samples - attack_samples - decay_samples - release_samples)
+
+    # Attack: linear ramp 0->1
+    env_attack = np.linspace(0, 1, attack_samples, dtype=np.float32) if attack_samples > 0 else np.array([], dtype=np.float32)
+
+    # Decay: exponential 1->sustain_level
+    if decay_samples > 0:
+        decay_curve = np.exp(-np.linspace(0, 5, decay_samples))
+        env_decay = (sustain_level + (1.0 - sustain_level) * decay_curve).astype(np.float32)
+    else:
+        env_decay = np.array([], dtype=np.float32)
+
+    # Sustain: constant
+    env_sustain = np.full(sustain_samples, sustain_level, dtype=np.float32)
+
+    # Release: exponential sustain_level->0
+    if release_samples > 0:
+        release_curve = np.exp(-np.linspace(0, 5, release_samples))
+        env_release = (sustain_level * release_curve).astype(np.float32)
+    else:
+        env_release = np.array([], dtype=np.float32)
+
+    envelope = np.concatenate([env_attack, env_decay, env_sustain, env_release])
+    # Pad or trim to exact length
+    if len(envelope) < n_samples:
+        envelope = np.pad(envelope, (0, n_samples - len(envelope)))
+    else:
+        envelope = envelope[:n_samples]
+    return envelope
+
+
+def _synthesize_tone(freq: float, harmonics: list[tuple[float, float]], n_samples: int) -> np.ndarray:
+    """Generate a sine tone with harmonic overtones."""
+    t = np.arange(n_samples, dtype=np.float32) / SAMPLE_RATE
+    signal = np.sin(2 * np.pi * freq * t)
+    for ratio, amp in harmonics:
+        signal += amp * np.sin(2 * np.pi * freq * ratio * t)
+    return signal.astype(np.float32)
+
+
+def synthesize(params: BellParams) -> np.ndarray:
+    """Synthesize a bell sound from parameters. Returns float32 array at SAMPLE_RATE."""
+    total_samples = int(params.duration * SAMPLE_RATE)
+    output = np.zeros(total_samples, dtype=np.float32)
+
+    for strike_idx in range(params.strikes):
+        onset_sample = int(strike_idx * params.strike_interval * SAMPLE_RATE)
+        remaining = total_samples - onset_sample
+        if remaining <= 0:
+            break
+
+        # Determine frequency for this strike
+        if params.freq_sequence is not None and strike_idx < len(params.freq_sequence):
+            freq = params.freq_sequence[strike_idx]
+        else:
+            freq = params.base_freq
+
+        # Synthesize tone
+        tone = _synthesize_tone(freq, params.harmonics, remaining)
+
+        # Add extra fundamentals if present
+        if params.extra_fundamentals:
+            for extra_freq in params.extra_fundamentals:
+                tone += _synthesize_tone(extra_freq, params.harmonics, remaining)
+
+        # Apply ADSR envelope
+        envelope = _make_adsr_envelope(remaining, params.attack, params.decay, params.sustain_level, params.release)
+        tone *= envelope
+
+        # Mix into output
+        output[onset_sample:onset_sample + remaining] += tone[:remaining]
+
+    # Normalize to -3dB headroom
+    peak = np.max(np.abs(output))
+    if peak > 0:
+        output = output * (0.707 / peak)
+
+    logger.debug(f"Synthesized '{params.name}': {params.duration}s, {total_samples} samples")
+    return output.astype(np.float32)
+
+
 def main():
     print("Hello from airplane-bell!")
 
